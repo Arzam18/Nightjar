@@ -1,0 +1,11 @@
+/source/bin/
+/source/build/
+/source/logs/
+/source/data/*
+!/source/data/stage5.txt
+/source/net/*
+!/source/net/*.bin
+!/source/net/selected.nnue
+__pycache__/
+*.pyc
+

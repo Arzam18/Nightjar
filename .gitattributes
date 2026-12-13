@@ -1,0 +1,9 @@
+# Keep the sealed source package byte-identical on Windows and Unix.
+source/** -text
+source/net/*.bin binary
+source/net/*.nnue binary
+source/tools/*.ico binary
+/README.md text eol=lf
+/.gitattributes text eol=lf
+/.gitignore text eol=lf
+

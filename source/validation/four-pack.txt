@@ -1,0 +1,1 @@
+Checked 224395264 states, compressed to 66777438 bytes across 1894594 unique tiles. Tile counts 1 302657 747316 490067 343026 11527

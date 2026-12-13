@@ -1,0 +1,18 @@
+{
+ "parent": "vesper",
+ "source_step": 1572864,
+ "arch": "NJUE02",
+ "expanded_arch": "NJUE06",
+ "original": "98c2d18d9b75a07e1337dfb5277b62acdb39a05fd28f405c515902aab22916f1",
+ "expanded": "4d4d65ba2ced269bea5f5a8241b0d18f96d3079c9728b224111b8ac31062a32a",
+ "unchanged_blocks": [
+  "all input transforms",
+  "bias",
+  "material heads",
+  "pawn duos",
+  "hidden layers",
+  "final coefficients"
+ ],
+ "contact_copies": 4,
+ "zero_screen_rows": 4608
+}

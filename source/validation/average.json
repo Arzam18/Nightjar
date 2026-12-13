@@ -1,0 +1,28 @@
+{
+ "model": "d3b7ba63f027174a8fb2f184f77acea6eb1ef0903e47533723045eaa9539b4c9",
+ "training_run": "raptor",
+ "parameters": 18343560,
+ "final_export": "df5a57e5eed52e667c3b80efd0354c6a114ef6d219584dac242a0ff29114eed0",
+ "slices": [
+  {
+   "step": 663552,
+   "sha256": "7c4770f0d044e8e285681bbfd0d43487ae4911c104e2387f948267adfdff2ac1"
+  },
+  {
+   "step": 694272,
+   "sha256": "db22a2328378ccf85bff7c7c69a36d5efb82e26a2dcfd285ea52103a8ecb1196"
+  },
+  {
+   "step": 724992,
+   "sha256": "fdc0d2f8b7b22b12734bb7803e156825d1f2f9cf1e44d58e8f056e581c17f7bd"
+  },
+  {
+   "step": 755712,
+   "sha256": "314f0fa394b5966d61d9fb4b599cf50cbd83cd24e042e88147f8f31e090b0aa7"
+  },
+  {
+   "step": 786432,
+   "sha256": "fd68c4a45e3741bb1adad1d65033c3ef8b87d9406e6f8103156cb07eb8d0c530"
+  }
+ ]
+}
