@@ -24,6 +24,26 @@ Use PowerShell 7 and the MSYS2 UCRT64 GCC toolchain. The project uses GCC 16 and
     ./bin/Nightjar-Falcon-zen4.exe bench 14
     ./compile.ps1 -Target avx2
 
+### Android ARM64 NEON
+
+The repository also includes a separate Android Bionic build. It targets ARMv8-A Advanced SIMD (NEON), Android API 24, and uses the same NJUE06 network and embedded endgame databases as Falcon Classic. It does not enable DotProd or require a CPU-specific instruction extension beyond baseline AArch64 NEON.
+
+GitHub Actions builds the Android executable with Android NDK r27c. The `native-arm64-test` job separately builds and runs the engine on a native ARM64 Linux runner; its self-test compares the optimized NNUE evaluator with Nightjar's scalar reference and checks move generation and embedded ending data.
+
+The Android build requires these exact repository files, relative to this `source` directory:
+
+- `net/selected.nnue` — SHA-256 `d3b7ba63f027174a8fb2f184f77acea6eb1ef0903e47533723045eaa9539b4c9`
+- `net/Quartet.bin` — SHA-256 `0e73549f7c14d5aae0f526a7be5e16d2e0a50ed7e242e9fbf71cbb49b1b66bd8`
+- `net/Locks.bin` — SHA-256 `d541190f484250fd54768a08c91ca995a04620eadad78116705c5650e02bc880`
+
+`net/kpk.bin` and `net/major.bin` are also embedded and checked against the hashes in `SOURCE-SHA256.txt`. The build stops if any required data is missing or has a different hash; it never downloads or substitutes network data.
+
+The local build script can be run on an Ubuntu host after extracting NDK r27c:
+
+    ANDROID_NDK_HOME=/path/to/android-ndk-r27c tools/build-arm64.sh
+
+It produces `bin/Nightjar-Falcon-Android-ARM64-NEON`, a direct UCI executable rather than an APK. The script uses one non-PGO optimized build because the Android Bionic binary cannot be executed directly on an x64 build host.
+
 Compiler metadata and profile-guided optimization can change executable hashes. Check the network hash in configuration.json, self-test, root moves and node counts instead. The optional -Parallel switch enables a separate build for analysis. That executable has a distinct UCI identity. The challenge uses Classic.
 
 ## Origin and training
