@@ -364,7 +364,7 @@ inline int32_t path(const Layer* a,const Layer* b,const Pressure& pressure,int k
  int32x4_t acc2=vld1q_s32(e.offset[k]+8);
  int32x4_t acc3=vld1q_s32(e.offset[k]+12);
  for(int j=0;j<H/4;j++){
-   const int8x16_t input=vreinterpretq_s8_u8(vdupq_n_u32(U32(data[j])));
+   const int8x16_t input=vreinterpretq_s8_u32(vdupq_n_u32(U32(data[j])));
    const int8_t* row=weights[j];
    acc0=vaddq_s32(acc0,dot4(input,vld1q_s8(row)));
    acc1=vaddq_s32(acc1,dot4(input,vld1q_s8(row+16)));
