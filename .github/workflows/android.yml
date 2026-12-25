@@ -1,0 +1,78 @@
+name: Build Nightjar Android ARM64 NEON
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android.yml'
+      - 'source/**'
+  pull_request:
+    paths:
+      - '.github/workflows/android.yml'
+      - 'source/**'
+
+permissions:
+  contents: read
+
+jobs:
+  android-arm64:
+    name: Android ARM64 NEON (API 24, NDK r27c)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Android NDK r27c
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_ARCHIVE="$RUNNER_TEMP/android-ndk-r27c-linux.zip"
+          NDK_DIR="$RUNNER_TEMP/android-ndk-r27c"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://dl.google.com/android/repository/android-ndk-r27c-linux.zip \
+            --output "$NDK_ARCHIVE"
+          echo '090e8083a715fdb1a3e402d0763c388abb03fb4e  '"$NDK_ARCHIVE" | sha1sum --check
+          unzip -q "$NDK_ARCHIVE" -d "$RUNNER_TEMP"
+          test -x "$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Build and validate Android executable
+        working-directory: source
+        shell: bash
+        run: tools/build-arm64.sh
+
+      - name: Upload Android ARM64 NEON executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nightjar-1.0-Falcon-Android-ARM64-NEON-API24
+          path: source/bin/Nightjar-Falcon-Android-ARM64-NEON
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+  native-arm64-test:
+    name: Native ARM64 NEON correctness and UCI tests
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build native ARM64 test executable
+        working-directory: source
+        shell: bash
+        env:
+          BUILD_TARGET: linux
+        run: tools/build-arm64.sh
+
+      - name: Run NNUE, move generation, endgame and search self-tests
+        working-directory: source
+        shell: bash
+        run: bin/Nightjar-Falcon-Linux-ARM64-NEON-test --selftest
+
+      - name: Run depth-14 benchmark
+        working-directory: source
+        shell: bash
+        run: bin/Nightjar-Falcon-Linux-ARM64-NEON-test bench 14
