@@ -41,7 +41,7 @@ jobs:
       - name: Build and validate Android executable
         working-directory: source
         shell: bash
-        run: tools/build-arm64.sh
+        run: bash tools/build-arm64.sh
 
       - name: Upload Android ARM64 NEON executable
         uses: actions/upload-artifact@v4
@@ -65,7 +65,7 @@ jobs:
         shell: bash
         env:
           BUILD_TARGET: linux
-        run: tools/build-arm64.sh
+        run: bash tools/build-arm64.sh
 
       - name: Run NNUE, move generation, endgame and search self-tests
         working-directory: source
