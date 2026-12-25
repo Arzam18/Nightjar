@@ -6,7 +6,9 @@
 #include <cassert>
 #include <cstdint>
 #include <cstring>
+#if defined(__BMI2__)
 #include <immintrin.h>
+#endif
 #include <sstream>
 #include <string>
 #include <string_view>

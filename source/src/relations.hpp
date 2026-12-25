@@ -242,7 +242,22 @@ struct alignas(64) Pressure {
  }
 #endif
 };
-#if defined(__AVX512BW__) && !defined(NJ_AVX2)
+#if defined(__aarch64__)
+inline Lane clampVec(Lane x){return vminq_s16(vmaxq_s16(x,vdupq_n_s16(0)),vdupq_n_s16(255));}
+inline uint16x8_t pairwise8(const I16* lo,const I16* hi){
+ const uint16x8_t a=vreinterpretq_u16_s16(clampVec(read(lo)));
+ const uint16x8_t b=vreinterpretq_u16_s16(clampVec(read(hi)));
+ // Match the original 16-bit wrap followed by an unsigned logical shift.
+ return vshrq_n_u16(vaddq_u16(vmulq_u16(a,b),vdupq_n_u16(255)),9);
+}
+inline void pack(int* out,const I16* lo,const I16* hi){
+ const uint16x8_t a0=pairwise8(lo,hi),a1=pairwise8(lo+8,hi+8);
+ const uint16x8_t b0=pairwise8(lo+16,hi+16),b1=pairwise8(lo+24,hi+24);
+ auto* bytes=reinterpret_cast<uint8_t*>(out);
+ vst1q_u8(bytes,vcombine_u8(vmovn_u16(a0),vmovn_u16(a1)));
+ vst1q_u8(bytes+16,vcombine_u8(vmovn_u16(b0),vmovn_u16(b1)));
+}
+#elif defined(__AVX512BW__) && !defined(NJ_AVX2)
 inline Lane clampVec(Lane x){return _mm512_min_epi16(_mm512_max_epi16(x,zero()),_mm512_set1_epi16(255));}
 inline void pack(int* out,const I16* lo,const I16* hi){
  auto a=clampVec(read(lo)),b=clampVec(read(hi));
@@ -335,6 +350,29 @@ inline int32_t path(const Layer* a,const Layer* b,const Pressure& pressure,int k
  }
 #endif
  _mm512_store_si512(result,_mm512_add_epi32(_mm512_add_epi32(v0,v1),_mm512_add_epi32(v2,v3)));
+#elif defined(__aarch64__)
+ // Each 32-bit packed feature contains four unsigned activations. Apply
+ // those four values to four signed projection weights per output, using
+ // widening NEON multiplies and pairwise reductions (no DotProd extension).
+ auto dot4=[](int8x16_t input,int8x16_t coeff){
+   const int16x8_t low=vmull_s8(vget_low_s8(input),vget_low_s8(coeff));
+   const int16x8_t high=vmull_s8(vget_high_s8(input),vget_high_s8(coeff));
+   return vpaddq_s32(vpaddlq_s16(low),vpaddlq_s16(high));
+ };
+ int32x4_t acc0=vld1q_s32(e.offset[k]);
+ int32x4_t acc1=vld1q_s32(e.offset[k]+4);
+ int32x4_t acc2=vld1q_s32(e.offset[k]+8);
+ int32x4_t acc3=vld1q_s32(e.offset[k]+12);
+ for(int j=0;j<H/4;j++){
+   const int8x16_t input=vreinterpretq_s8_u8(vdupq_n_u32(U32(data[j])));
+   const int8_t* row=weights[j];
+   acc0=vaddq_s32(acc0,dot4(input,vld1q_s8(row)));
+   acc1=vaddq_s32(acc1,dot4(input,vld1q_s8(row+16)));
+   acc2=vaddq_s32(acc2,dot4(input,vld1q_s8(row+32)));
+   acc3=vaddq_s32(acc3,dot4(input,vld1q_s8(row+48)));
+ }
+ vst1q_s32(result,acc0);vst1q_s32(result+4,acc1);
+ vst1q_s32(result+8,acc2);vst1q_s32(result+12,acc3);
 #else
  auto lo=_mm256_load_si256((const __m256i*)e.offset[k]),hi=_mm256_load_si256((const __m256i*)(e.offset[k]+8));
  for(int j=0;j<H/4;j++){

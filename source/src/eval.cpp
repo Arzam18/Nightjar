@@ -3,18 +3,45 @@
 #include <cmath>
 #include <iostream>
 #include <sstream>
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#elif defined(__x86_64__) || defined(_M_X64)
+#include <immintrin.h>
+#endif
 namespace nightjar::nn {
 #ifndef NJ_EXTERNAL
 extern "C" const unsigned char nightjar_weights[],nightjar_end[];
 #endif
-#if defined(__AVX512BW__) && !defined(NJ_AVX2)
+#if defined(__aarch64__)
+// ARMv8-A always includes Advanced SIMD (NEON). Keep accumulator updates in
+// 128-bit signed lanes and use widening multiplies for the NNUE readout.
+using Lane=int16x8_t;
+struct Acc { int32x4_t low,high; };
+static inline Lane read(const I16* p){return vld1q_s16(p);}
+static inline void write(I16* p,Lane a){vst1q_s16(p,a);}
+static inline Lane add(Lane a,Lane b){return vaddq_s16(a,b);}
+static inline Lane sub(Lane a,Lane b){return vsubq_s16(a,b);}
+static inline Lane zero(){return vdupq_n_s16(0);}
+static inline Acc zeroAcc(){return {vdupq_n_s32(0),vdupq_n_s32(0)};}
+static inline Acc product(Acc a,Lane x,Lane w){
+ x=vmaxq_s16(x,vdupq_n_s16(0));
+ x=vminq_s16(x,vdupq_n_s16(QA));
+ const Lane xw=vmulq_s16(x,w);
+ a.low=vaddq_s32(a.low,vmull_s16(vget_low_s16(x),vget_low_s16(xw)));
+ a.high=vaddq_s32(a.high,vmull_s16(vget_high_s16(x),vget_high_s16(xw)));
+ return a;
+}
+static inline int reduce(Acc a){return vaddvq_s32(vaddq_s32(a.low,a.high));}
+#elif defined(__AVX512BW__) && !defined(NJ_AVX2)
 using Lane=__m512i;
+using Acc=Lane;
 static inline Lane read(const I16* p){return _mm512_load_si512((const void*)p);}
 static inline void write(I16* p,Lane a){_mm512_store_si512((void*)p,a);}
 static inline Lane add(Lane a,Lane b){return _mm512_add_epi16(a,b);}
 static inline Lane sub(Lane a,Lane b){return _mm512_sub_epi16(a,b);}
 static inline Lane zero(){return _mm512_setzero_si512();}
-static inline Lane product(Lane a,Lane x,Lane w){
+static inline Acc zeroAcc(){return zero();}
+static inline Acc product(Acc a,Lane x,Lane w){
  x=_mm512_max_epi16(x,zero());x=_mm512_min_epi16(x,_mm512_set1_epi16(QA));
  #if defined(__AVX512VNNI__)
  return _mm512_dpwssd_epi32(a,x,_mm512_mullo_epi16(x,w));
@@ -22,19 +49,21 @@ static inline Lane product(Lane a,Lane x,Lane w){
  return _mm512_add_epi32(a,_mm512_madd_epi16(x,_mm512_mullo_epi16(x,w)));
  #endif
 }
-static inline int reduce(Lane a){return _mm512_reduce_add_epi32(a);}
+static inline int reduce(Acc a){return _mm512_reduce_add_epi32(a);}
 #else
 using Lane=__m256i;
+using Acc=Lane;
 static inline Lane read(const I16* p){return _mm256_load_si256((const Lane*)p);}
 static inline void write(I16* p,Lane a){_mm256_store_si256((Lane*)p,a);}
 static inline Lane add(Lane a,Lane b){return _mm256_add_epi16(a,b);}
 static inline Lane sub(Lane a,Lane b){return _mm256_sub_epi16(a,b);}
 static inline Lane zero(){return _mm256_setzero_si256();}
-static inline Lane product(Lane a,Lane x,Lane w){
+static inline Acc zeroAcc(){return zero();}
+static inline Acc product(Acc a,Lane x,Lane w){
  x=_mm256_max_epi16(x,zero());x=_mm256_min_epi16(x,_mm256_set1_epi16(QA));
  return _mm256_add_epi32(a,_mm256_madd_epi16(x,_mm256_mullo_epi16(x,w)));
 }
-static inline int reduce(Lane a){
+static inline int reduce(Acc a){
  __m128i b=_mm_add_epi32(_mm256_castsi256_si128(a),_mm256_extracti128_si256(a,1));
  b=_mm_add_epi32(b,_mm_srli_si128(b,8));b=_mm_add_epi32(b,_mm_srli_si128(b,4));
  return _mm_cvtsi128_si32(b);
@@ -161,7 +190,7 @@ int32_t Accumulators::evaluate(int ply,const Board& b){
  Frame* f=&stack[ply];const Layer* a=materialize(f,b,b.stm),*z=materialize(f,b,b.stm^1);
  int head=outIndex(count(b.occ()));
  const auto& o=net->out[head];
- Lane left=zero(),right=zero();int32_t extra=0;
+ Acc left=zeroAcc(),right=zeroAcc();int32_t extra=0;
 #ifdef NJ_HORIZON
  Pressure p;
 #ifdef NJ_SWIFT

@@ -107,7 +107,7 @@ struct Worker {
     if(!b.play(m,next,a.change))return false;
     a.set(next);past[257+ply]=next.hash;tt.prefetch(ttKey(next));
 #ifdef NJ_EVALCACHE
-    _mm_prefetch(reinterpret_cast<const char*>(cache+(next.hash>>48)),_MM_HINT_T0);
+    __builtin_prefetch(cache+(next.hash>>48),0,3);
 #endif
 #ifdef NJ_LOOKAHEAD
     if(!next.checked()){
@@ -115,9 +115,9 @@ struct Worker {
         const auto key=a.house[c];
         const char* p=(const char*)nn::feature(a.change.add[0],c,key).v;
         const char* q=(const char*)nn::feature(a.change.remove[0],c,key).v;
-        _mm_prefetch(p,_MM_HINT_T0);_mm_prefetch(q,_MM_HINT_T0);
-        _mm_prefetch(p+64,_MM_HINT_T0);_mm_prefetch(q+64,_MM_HINT_T0);
-        if(a.change.nr>1)_mm_prefetch((const char*)nn::feature(a.change.remove[1],c,key).v,_MM_HINT_T0);
+        __builtin_prefetch(p,0,3);__builtin_prefetch(q,0,3);
+        __builtin_prefetch(p+64,0,3);__builtin_prefetch(q+64,0,3);
+        if(a.change.nr>1)__builtin_prefetch(nn::feature(a.change.remove[1],c,key).v,0,3);
       }
     }
 #endif

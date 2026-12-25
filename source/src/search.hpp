@@ -27,7 +27,7 @@ struct Table{
  Group* group(U64 key)const{
     return &bucket[U64((__uint128_t(key)*size)>>64)];
  }
- void prefetch(U64 key)const{_mm_prefetch(reinterpret_cast<const char*>(group(key)),_MM_HINT_T0);}
+ void prefetch(U64 key)const{__builtin_prefetch(group(key),0,3);}
  Data probe(U64 key,int ply)const;
  void store(U64 key,int ply,int depth,int score,int eval,Limit bound,Move move,bool pv)const;
 };
